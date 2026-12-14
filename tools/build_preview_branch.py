@@ -17,6 +17,23 @@ html = subprocess.run(["gh", "api", "markdown", "--input", "-"], input=json.dump
                       capture_output=True, text=True, encoding="utf-8", check=True).stdout
 html = html.replace("https://raw.githubusercontent.com/SandeeepKiran/SandeeepKiran/output/", "cards/")
 html = re.sub(r'<a target="_blank"[^>]*>(<img[^>]*>)</a>', r"\1", html)   # GitHub's site does not wrap these
+
+
+def uncamo(m):
+    # GitHub's API points outside images (the shields.io badges) at its camo.githubusercontent.com
+    # proxy, which only serves them on github.com: on any other site they show as broken images.
+    # Use the original address it keeps in data-canonical-src instead.
+    tag = m.group(0)
+    original = re.search(r'\sdata-canonical-src="([^"]*)"', tag)
+    if not original:
+        return tag
+    tag = re.sub(r'\ssrc="https://camo\.githubusercontent\.com/[^"]*"', f' src="{original.group(1)}"', tag)
+    return tag.replace(original.group(0), "")
+
+
+html = re.sub(r"<img\b[^>]*>", uncamo, html)
+if "camo.githubusercontent.com" in html:
+    sys.exit("an image still points at camo.githubusercontent.com (it would show as broken on the site)")
 html = html.replace("<p>[!TIP]", '<p class="tip-title">💡 Tip</p><p>')
 
 # Contact buttons -> element, the way HoYoWiki colours a talent by its element.
